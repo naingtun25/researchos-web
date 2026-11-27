@@ -44,8 +44,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No message provided" }, { status: 400 });
   }
 
-  const models = ["gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
-  let lastError = "AI service unavailable";
+  const models = [
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.1-flash-lite",
+    "gemini-3.0-flash",
+  ];
+  const errors: string[] = [];
 
   for (const model of models) {
     try {
@@ -66,7 +71,8 @@ export async function POST(req: NextRequest) {
 
       if (!resp.ok) {
         const errData = await resp.json().catch(() => ({}));
-        lastError = errData?.error?.message || `HTTP ${resp.status}`;
+        const msg = errData?.error?.message || `HTTP ${resp.status}`;
+        errors.push(`${model}: ${msg}`);
         continue;
       }
 
@@ -80,10 +86,14 @@ export async function POST(req: NextRequest) {
       if (text) {
         return NextResponse.json({ reply: text, model });
       }
+      errors.push(`${model}: Empty response`);
     } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err);
+      errors.push(`${model}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
-  return NextResponse.json({ error: lastError }, { status: 502 });
+  return NextResponse.json(
+    { error: errors.join(" | ") || "AI service unavailable" },
+    { status: 502 }
+  );
 }
